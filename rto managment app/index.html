@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTO Manager v36 (WhatsApp Mode)</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #eef2f7; font-size: 0.9rem; }
+        .hidden { display: none !important; }
+        
+        /* LOGIN */
+        #loginScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, #11998e, #38ef7d); z-index: 2000; display: flex; align-items: center; justify-content: center; }
+        .login-card { background: white; padding: 25px; border-radius: 10px; width: 340px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+
+        /* DASHBOARD */
+        .stat-card { background: white; border-radius: 8px; padding: 12px 15px; border-left: 4px solid transparent; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 4px rgba(0,0,0,0.05); cursor: pointer; transition: 0.2s; }
+        .stat-card:hover { transform: translateY(-2px); border-color: #0d6efd; }
+        
+        /* FILTERS */
+        .card-active-all { border-left-color: #0d6efd; background-color: #f8fbff; }
+        .card-active-done { border-left-color: #198754; background-color: #f0fff4; }
+        .card-active-rto { border-left-color: #ffc107; background-color: #fffbf0; }
+        .card-active-obj { border-left-color: #dc3545; background-color: #fff5f5; }
+
+        .vehicle-badge { background: #198754; color: white; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+<div id="loginScreen">
+    <div class="login-card">
+        <h4 class="fw-bold mb-3 text-success"><i class="bi bi-whatsapp"></i> RTO v36</h4>
+        
+        <div class="mb-3 text-start bg-light p-2 rounded border small">
+            <label class="fw-bold text-muted">Admin WhatsApp No (Required)</label>
+            <input type="number" id="adminMobileNo" class="form-control form-control-sm border-success fw-bold" placeholder="919876543210" value="919876543210">
+            <small class="text-danger" style="font-size: 0.7rem;">*Enter with Country Code (91)</small>
+        </div>
+
+        <select id="loginRole" class="form-select form-select-sm mb-2 fw-bold"><option value="ADMIN">Admin Panel</option><option value="DEALER">Dealer Panel</option></select>
+        <input type="text" id="loginUser" class="form-control form-control-sm mb-2" placeholder="Username">
+        <input type="password" id="loginPass" class="form-control form-control-sm mb-3" placeholder="Password">
+        <button class="btn btn-success w-100 btn-sm fw-bold mb-3" onclick="doLogin()">LOGIN</button>
+        <button class="btn btn-outline-secondary w-100 btn-sm" onclick="openRegisterModal()">Register Dealer</button>
+    </div>
+</div>
+
+<div class="modal fade" id="registerModal" tabindex="-1"><div class="modal-dialog modal-sm modal-dialog-centered"><div class="modal-content"><div class="modal-header bg-dark text-white py-2"><h6 class="modal-title">New Dealer</h6><button class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="text" id="regAgency" class="form-control form-control-sm mb-2" placeholder="Agency Name"><input type="text" id="regUser" class="form-control form-control-sm mb-2" placeholder="Username (Small)"><input type="text" id="regPass" class="form-control form-control-sm mb-2" placeholder="Password"><button class="btn btn-success w-100 btn-sm" onclick="doRegister()">Create & Login</button></div></div></div></div>
+
+<div id="appContainer" class="hidden">
+    <nav class="navbar navbar-dark bg-success px-3 py-1 shadow-sm">
+        <span class="navbar-brand mb-0 h1 fs-6"><i class="bi bi-whatsapp"></i> RTO Connect <span id="navUserBadge" class="badge bg-white text-success ms-1" style="font-size:0.7rem">User</span></span>
+        <button class="btn btn-dark btn-sm py-0" style="font-size: 0.8rem;" onclick="doLogout()">Exit</button>
+    </nav>
+
+    <div id="adminPanel" class="container py-3 hidden">
+        <ul class="nav nav-pills nav-fill mb-3" style="font-size: 0.85rem;">
+            <li class="nav-item"><a class="nav-link active py-1" data-bs-toggle="pill" href="#tab-dash" onclick="loadDashboard()">Dashboard</a></li>
+            <li class="nav-item"><a class="nav-link py-1" data-bs-toggle="pill" href="#tab-inbox" onclick="loadInbox()">Requests <span id="inboxCount" class="badge bg-danger ms-1">0</span></a></li>
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="tab-dash">
+                <div class="row g-2 mb-3">
+                    <div class="col-6 col-md-3"><div class="stat-card" id="card-all" onclick="setFilter('all')"><div><div class="stat-title">Total</div><div class="stat-val" id="cntTotal">0</div></div><i class="bi bi-folder text-primary fs-3"></i></div></div>
+                    <div class="col-6 col-md-3"><div class="stat-card" id="card-done" onclick="setFilter('completed')"><div><div class="stat-title">Done</div><div class="stat-val text-success" id="cntDone">0</div></div><i class="bi bi-check-circle text-success fs-3"></i></div></div>
+                    <div class="col-6 col-md-3"><div class="stat-card" id="card-rto" onclick="setFilter('atrto')"><div><div class="stat-title">At RTO</div><div class="stat-val text-warning" id="cntRto">0</div></div><i class="bi bi-building text-warning fs-3"></i></div></div>
+                    <div class="col-6 col-md-3"><div class="stat-card" id="card-obj" onclick="setFilter('objection')"><div><div class="stat-title">Objection</div><div class="stat-val text-danger" id="cntObj">0</div></div><i class="bi bi-exclamation-triangle text-danger fs-3"></i></div></div>
+                </div>
+
+                <div class="d-flex justify-content-between mb-2">
+                    <input type="text" id="searchAdmin" class="form-control form-control-sm w-50" placeholder="Search..." onkeyup="loadDashboard()">
+                    <div><button class="btn btn-outline-secondary btn-sm me-1" onclick="restoreDemoData()">Restore Data</button><button class="btn btn-success btn-sm" onclick="openNewEntryModal()">+ Add New</button></div>
+                </div>
+                
+                <div class="bg-white rounded border shadow-sm">
+                    <table class="table table-hover mb-0" style="font-size:0.85rem">
+                        <thead class="table-light"><tr><th>App No</th><th>Details</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+                        <tbody id="adminTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="tab-inbox"><div id="inboxList"></div></div>
+        </div>
+    </div>
+
+    <div id="dealerPanel" class="container py-3 hidden">
+        <div class="row g-3">
+            <div class="col-md-5">
+                <div class="card p-3 shadow-sm border-0 border-top border-success border-4">
+                    <h6 class="fw-bold text-success mb-3"><i class="bi bi-whatsapp"></i> Send New File</h6>
+                    
+                    <label class="form-label small fw-bold">1. Category</label>
+                    <select id="d_category" class="form-select form-select-sm mb-2 border-success" onchange="updateChecklist()">
+                        <option value="">-- Select --</option><option value="ER">ER</option><option value="EC">EC</option><option value="ER FIRM">ER FIRM</option><option value="EC FIRM">EC FIRM</option>
+                    </select>
+
+                    <label class="form-label small">2. Info</label>
+                    <input type="text" id="d_name" class="form-control form-control-sm mb-2" placeholder="Customer Name">
+                    <div class="row g-2 mb-2"><div class="col-6"><input type="text" id="d_chassis" class="form-control form-control-sm" placeholder="Chassis"></div><div class="col-6"><input type="number" id="d_custMobile" class="form-control form-control-sm" placeholder="Cust Mobile"></div></div>
+                    <div id="firmFields" class="d-none mb-2"><input type="number" id="d_driverMob" class="form-control form-control-sm border-danger" placeholder="Driver Mobile"></div>
+
+                    <div class="bg-light p-2 rounded border mt-2">
+                        <label class="form-label small fw-bold mb-1 text-danger">Required Docs (Attach in WhatsApp):</label>
+                        <ul id="docListText" class="small text-muted ps-3 m-0"><li>Select category first...</li></ul>
+                    </div>
+
+                    <button class="btn btn-success w-100 mt-3 btn-sm fw-bold py-2" onclick="submitViaWhatsApp()">
+                        <i class="bi bi-whatsapp"></i> SAVE DATA & OPEN WHATSAPP
+                    </button>
+                    <small class="text-muted d-block text-center mt-1" style="font-size: 0.7rem;">*WhatsApp will open. Attach photos there.</small>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="card p-3 shadow-sm border-0">
+                    <h6 class="text-secondary border-bottom pb-2">History</h6>
+                    <div id="dealerHistory" class="mt-2" style="max-height: 400px; overflow-y: auto;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="manageModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header py-2 bg-light"><h6 class="modal-title">Manage Entry</h6><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body p-3">
+    <div class="d-flex justify-content-between mb-2"><h5 id="actCustName" class="text-primary fw-bold m-0"></h5><button class="btn btn-xs btn-warning" onclick="toggleEditMode()">Edit</button></div>
+    <div id="viewModeDetails">
+        <p class="small text-muted mb-2"><span id="actDealerName"></span> | Date: <span id="actDate"></span></p>
+        <div class="border rounded p-2 mb-3 bg-light small">
+            <div class="d-flex justify-content-between"><span>Vehicle:</span><strong id="actVehicle"></strong></div>
+            <div class="d-flex justify-content-between"><span>Chassis:</span><strong id="actChassis"></strong></div>
+            <div class="d-flex justify-content-between"><span>App No:</span><strong id="actAppNo" class="text-primary"></strong></div>
+            <div class="d-flex justify-content-between mt-1"><span>Reg No:</span><strong id="actRegNo" class="vehicle-badge"></strong></div>
+        </div>
+        <div class="mb-2"><label class="small fw-bold">Update Status</label><div class="input-group input-group-sm"><input type="text" id="statusInput" class="form-control" placeholder="Reason..."><button class="btn btn-dark" onclick="saveStatus()">Save</button></div></div>
+        <div class="d-flex gap-2 mb-3"><button class="btn btn-outline-warning btn-sm w-50 py-0" onclick="setStatus('File at RTO')">File at RTO</button><button class="btn btn-outline-danger btn-sm w-50 py-0" onclick="setStatus('Objection')">Objection</button></div>
+        <label class="small fw-bold text-success">Registration Done?</label>
+        <div class="input-group input-group-sm mb-3"><input type="text" id="finalRegInput" class="form-control text-uppercase fw-bold" placeholder="RJ-XX-XX-XXXX"><button class="btn btn-success" onclick="saveFinalReg()">COMPLETE</button></div>
+        <button class="btn btn-outline-danger btn-sm w-100" onclick="deleteEntry()"><i class="bi bi-trash"></i> Delete File</button>
+    </div>
+    <div id="editModeDetails" class="d-none bg-light p-2 rounded"><input type="text" id="editName" class="form-control form-control-sm mb-1"><input type="text" id="editChassis" class="form-control form-control-sm mb-1"><input type="text" id="editVahan" class="form-control form-control-sm mb-2" placeholder="Vahan App No"><button class="btn btn-success btn-sm w-100" onclick="saveEditedDetails()">Update</button></div>
+</div></div></div></div>
+
+<div class="modal fade" id="newEntryModal" tabindex="-1"><div class="modal-dialog modal-sm"><div class="modal-content"><div class="modal-header bg-success text-white py-2"><h6 class="modal-title">Quick Entry</h6><button class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body"><form id="adminEntryForm"><label class="small">Dealer</label><select id="entryDealer" class="form-select form-select-sm mb-2"></select><label class="small">Name</label><input type="text" id="entryName" class="form-control form-control-sm mb-2" required><label class="small">Vehicle</label><input type="text" id="entryVehicle" class="form-control form-control-sm mb-2" required><label class="small">Chassis</label><input type="text" id="entryChassis" class="form-control form-control-sm mb-2" required><button type="submit" class="btn btn-success w-100 btn-sm">Save</button></form></div></div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // --- SETUP ---
+    if(!localStorage.getItem('rto_users')) localStorage.setItem('rto_users', JSON.stringify({"admin":{pass:"admin",role:"ADMIN",name:"Admin"},"honda":{pass:"1234",role:"DEALER",name:"City Honda"}}));
+    let currentUser=null, currentFilter='all', currentAppId=null;
+
+    // 🔥 DOCUMENT RULES FOR TEXT GENERATION ONLY
+    const DOC_RULES = {
+        "ER": ["Aadhar Card", "Voter ID", "CVR", "Driving Licence", "Bill", "Insurance", "Manuf. Invoice"],
+        "EC": ["Aadhar Card", "Voter ID", "Driving Licence", "Bill", "Insurance", "Manuf. Invoice"],
+        "ER FIRM": ["Proprietor Aadhar", "Driver DL", "Driver Aadhar", "GST Cert", "Bill", "Insurance", "Manuf. Invoice"],
+        "EC FIRM": ["Proprietor Aadhar", "Driver DL", "Driver Aadhar", "GST Cert", "Bill", "Insurance", "Manuf. Invoice"]
+    };
+
+    // --- AUTH ---
+    function doLogin() {
+        const u = document.getElementById('loginUser').value.toLowerCase().trim();
+        const p = document.getElementById('loginPass').value.trim();
+        const role = document.getElementById('loginRole').value;
+        const adminNum = document.getElementById('adminMobileNo').value;
+        
+        // Save Admin number for session
+        if(adminNum) localStorage.setItem('rto_admin_no', adminNum);
+
+        const users = JSON.parse(localStorage.getItem('rto_users'));
+        if (users[u] && users[u].pass === p && users[u].role === role) {
+            currentUser = { id: u, ...users[u] };
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('appContainer').classList.remove('hidden');
+            document.getElementById('navUserBadge').innerText = currentUser.name;
+            if (role === 'ADMIN') { document.getElementById('adminPanel').classList.remove('hidden'); loadDashboard(); loadInbox(); } 
+            else { document.getElementById('dealerPanel').classList.remove('hidden'); loadDealerHistory(); }
+        } else { alert("❌ Invalid Login!"); }
+    }
+    function doLogout(){ location.reload(); }
+    function openRegisterModal(){ new bootstrap.Modal(document.getElementById('registerModal')).show(); }
+    function doRegister(){
+        const ag=document.getElementById('regAgency').value; const u=document.getElementById('regUser').value.toLowerCase().trim(); const p=document.getElementById('regPass').value;
+        if(!ag||!u||!p)return alert("Fill all!");
+        let users=JSON.parse(localStorage.getItem('rto_users')); users[u]={pass:p, role:"DEALER", name:ag};
+        localStorage.setItem('rto_users', JSON.stringify(users));
+        let dl=JSON.parse(localStorage.getItem('rto_master_dealers'))||["City Honda"];
+        if(!dl.includes(ag)){ dl.push(ag); localStorage.setItem('rto_master_dealers',JSON.stringify(dl)); }
+        alert("Registered!"); location.reload();
+    }
+
+    // --- DEALER LOGIC (WHATSAPP INTEGRATION) ---
+    function updateChecklist() {
+        const cat = document.getElementById('d_category').value;
+        const listText = document.getElementById('docListText');
+        document.getElementById('firmFields').classList.toggle('d-none', !cat.includes("FIRM"));
+        
+        listText.innerHTML = "";
+        if (DOC_RULES[cat]) {
+            DOC_RULES[cat].forEach(doc => {
+                listText.innerHTML += `<li>${doc}</li>`;
+            });
+        } else { listText.innerHTML = "<li>Select Category...</li>"; }
+    }
+
+    function submitViaWhatsApp() {
+        const name = document.getElementById('d_name').value;
+        const cat = document.getElementById('d_category').value;
+        const chassis = document.getElementById('d_chassis').value;
+        const mobile = document.getElementById('d_custMobile').value;
+        const driverMob = document.getElementById('d_driverMob').value;
+        const adminNo = localStorage.getItem('rto_admin_no') || "919876543210";
+
+        if(!name || !cat) return alert("Fill Name & Category!");
+
+        // 1. SAVE DATA TO INBOX (Text Only - No Images)
+        let inbox = JSON.parse(localStorage.getItem('rto_inbox')) || [];
+        inbox.push({ 
+            id:Date.now(), 
+            dealer:currentUser.name, 
+            name:name, 
+            mobile:mobile,
+            category:cat, 
+            chassis:chassis, 
+            date:new Date().toLocaleDateString(),
+            isWhatsApp: true // Marker
+        });
+        localStorage.setItem('rto_inbox', JSON.stringify(inbox));
+
+        // 2. GENERATE WHATSAPP MESSAGE
+        let msg = `*NEW FILE SUBMISSION*\n`;
+        msg += `---------------------\n`;
+        msg += `*Dealer:* ${currentUser.name}\n`;
+        msg += `*Customer:* ${name}\n`;
+        msg += `*Vehicle:* ${cat}\n`;
+        msg += `*Chassis:* ${chassis || 'Pending'}\n`;
+        msg += `*Mobile:* ${mobile}\n`;
+        if(cat.includes("FIRM")) msg += `*Driver Mob:* ${driverMob}\n`;
+        msg += `---------------------\n`;
+        msg += `Please find attached documents below: 👇`;
+
+        // 3. OPEN WHATSAPP
+        const url = `https://wa.me/${adminNo}?text=${encodeURIComponent(msg)}`;
+        window.open(url, '_blank');
+
+        alert("✅ Data Saved! Now attach photos in WhatsApp.");
+        loadDealerHistory();
+        document.getElementById('d_name').value="";
+    }
+
+    function loadDealerHistory(){
+        const i = JSON.parse(localStorage.getItem('rto_inbox'))||[];
+        const a = JSON.parse(localStorage.getItem('rto_pro_apps'))||[];
+        const d = document.getElementById('dealerHistory'); d.innerHTML="";
+        
+        a.forEach(x=>{if(x.dealer===currentUser.name) d.innerHTML+=`<div class="border p-2 mb-2 bg-white rounded small d-flex justify-content-between"><span><b>${x.name}</b> (${x.vehicle})</span><span class="badge bg-success">${x.vehicleNo||'In Process'}</span></div>`});
+        i.forEach(x=>{if(x.dealer===currentUser.name) d.innerHTML+=`<div class="border p-2 mb-2 bg-light rounded small d-flex justify-content-between"><span><b>${x.name}</b></span><span class="badge bg-success"><i class="bi bi-whatsapp"></i> Sent</span></div>`});
+    }
+
+    // --- ADMIN DASHBOARD ---
+    function setFilter(t){ currentFilter=t; document.querySelectorAll('.stat-card').forEach(c=>c.classList.remove('card-active-all','card-active-done','card-active-rto','card-active-obj')); if(t==='all')document.getElementById('card-all').classList.add('card-active-all'); if(t==='completed')document.getElementById('card-done').classList.add('card-active-done'); if(t==='atrto')document.getElementById('card-rto').classList.add('card-active-rto'); if(t==='objection')document.getElementById('card-obj').classList.add('card-active-obj'); loadDashboard(); }
+    
+    function loadDashboard(){
+        const apps = JSON.parse(localStorage.getItem('rto_pro_apps'))||[];
+        const search = document.getElementById('searchAdmin').value.toLowerCase();
+        const tbody = document.getElementById('adminTableBody'); tbody.innerHTML = '';
+        let c = {all:0, done:0, rto:0, obj:0};
+        apps.forEach(app => { c.all++; let st=(app.objection||"").toLowerCase(); if(app.vehicleNo)c.done++; else if(st==="file at rto")c.rto++; else if(st)c.obj++; });
+        apps.reverse().forEach(app => {
+            let st = (app.objection||"").toLowerCase(); let isDone=!!app.vehicleNo; let isRto=st==="file at rto"; let isObj=st&&!isRto;
+            let show = (currentFilter==='all') || (currentFilter==='completed'&&isDone) || (currentFilter==='atrto'&&isRto) || (currentFilter==='objection'&&isObj);
+            if(show && (app.name.toLowerCase().includes(search) || app.dealer.toLowerCase().includes(search))) {
+                let badge = isDone?`<span class="vehicle-badge">${app.vehicleNo}</span>`:isRto?`<span class="badge bg-warning text-dark">At RTO</span>`:isObj?`<span class="badge bg-danger">Obj</span>`:`<span class="badge bg-secondary">Process</span>`;
+                tbody.innerHTML += `<tr><td class="text-primary fw-bold" style="font-size:0.8rem">${app.vahanAppNo||'--'}</td><td><b>${app.name}</b><br><small class="text-muted">${app.dealer}</small></td><td>${badge}</td><td class="text-end"><button class="btn btn-sm btn-dark py-0" onclick="openManage(${app.id})">Manage</button></td></tr>`;
+            }
+        });
+        document.getElementById('cntTotal').innerText=c.all; document.getElementById('cntDone').innerText=c.done; document.getElementById('cntRto').innerText=c.rto; document.getElementById('cntObj').innerText=c.obj;
+    }
+
+    // --- MANAGE / EDIT LOGIC ---
+    function openManage(id) {
+        currentAppId = id; const apps = JSON.parse(localStorage.getItem('rto_pro_apps')); const app = apps.find(a=>a.id===id);
+        document.getElementById('viewModeDetails').classList.remove('d-none'); document.getElementById('editModeDetails').classList.add('d-none');
+        document.getElementById('actCustName').innerText=app.name; document.getElementById('actDealerName').innerText=app.dealer;
+        document.getElementById('actVehicle').innerText=app.vehicle; document.getElementById('actChassis').innerText=app.chassis;
+        document.getElementById('actAppNo').innerText=app.vahanAppNo||'--'; document.getElementById('actRegNo').innerText=app.vehicleNo||'Pending';
+        document.getElementById('actDate').innerText=app.entryDate||'--';
+        new bootstrap.Modal(document.getElementById('manageModal')).show();
+    }
+    
+    function setStatus(txt){ document.getElementById('statusInput').value=txt; saveStatus(); }
+    function saveStatus(){ let apps=JSON.parse(localStorage.getItem('rto_pro_apps')); const idx=apps.findIndex(a=>a.id===currentAppId); apps[idx].objection=document.getElementById('statusInput').value; localStorage.setItem('rto_pro_apps', JSON.stringify(apps)); bootstrap.Modal.getInstance(document.getElementById('manageModal')).hide(); loadDashboard(); }
+    function saveFinalReg(){ let apps=JSON.parse(localStorage.getItem('rto_pro_apps')); const idx=apps.findIndex(a=>a.id===currentAppId); apps[idx].vehicleNo=document.getElementById('finalRegInput').value.toUpperCase(); localStorage.setItem('rto_pro_apps', JSON.stringify(apps)); bootstrap.Modal.getInstance(document.getElementById('manageModal')).hide(); loadDashboard(); }
+    function deleteEntry(){ if(confirm("Delete permanently?")){ let apps=JSON.parse(localStorage.getItem('rto_pro_apps')).filter(a=>a.id!==currentAppId); localStorage.setItem('rto_pro_apps', JSON.stringify(apps)); bootstrap.Modal.getInstance(document.getElementById('manageModal')).hide(); loadDashboard(); } }
+    
+    function toggleEditMode(){ document.getElementById('viewModeDetails').classList.add('d-none'); document.getElementById('editModeDetails').classList.remove('d-none'); let app=JSON.parse(localStorage.getItem('rto_pro_apps')).find(a=>a.id===currentAppId); document.getElementById('editName').value=app.name; document.getElementById('editChassis').value=app.chassis; document.getElementById('editVahan').value=app.vahanAppNo||''; }
+    function saveEditedDetails(){ let apps=JSON.parse(localStorage.getItem('rto_pro_apps')); const idx=apps.findIndex(a=>a.id===currentAppId); apps[idx].name=document.getElementById('editName').value; apps[idx].chassis=document.getElementById('editChassis').value; apps[idx].vahanAppNo=document.getElementById('editVahan').value; localStorage.setItem('rto_pro_apps', JSON.stringify(apps)); bootstrap.Modal.getInstance(document.getElementById('manageModal')).hide(); loadDashboard(); }
+
+    // --- ADMIN INBOX ---
+    function loadInbox(){ const i=JSON.parse(localStorage.getItem('rto_inbox'))||[]; document.getElementById('inboxList').innerHTML=""; document.getElementById('inboxCount').innerText=i.length; i.forEach((x,ix)=>{document.getElementById('inboxList').innerHTML+=`<div class="inbox-card d-flex justify-content-between align-items-center bg-white p-2 border mb-2 rounded border-start border-success border-4"><div><b>${x.name}</b> <small>(${x.category})</small><br><small class="text-muted">${x.dealer}</small> <br><small class="text-success fw-bold"><i class="bi bi-whatsapp"></i> Docs on WhatsApp</small></div><button class="btn btn-success btn-sm" onclick="approve(${ix})">Accept Data</button></div>`}); }
+    function approve(ix){ let i=JSON.parse(localStorage.getItem('rto_inbox')); let r=i[ix]; let a=JSON.parse(localStorage.getItem('rto_pro_apps'))||[]; a.push({id:Date.now(),dealer:r.dealer,name:r.name,mobile:r.mobile,vehicle:r.category,chassis:r.chassis,status:"New",vehicleNo:null,entryDate:r.date}); localStorage.setItem('rto_pro_apps', JSON.stringify(a)); i.splice(ix,1); localStorage.setItem('rto_inbox', JSON.stringify(i)); loadInbox(); }
+    
+    // --- ADMIN ENTRY ---
+    function openNewEntryModal(){ const s=document.getElementById('entryDealer'); s.innerHTML=""; JSON.parse(localStorage.getItem('rto_master_dealers')||'["City Honda"]').forEach(d=>{s.innerHTML+=`<option>${d}</option>`}); new bootstrap.Modal(document.getElementById('newEntryModal')).show(); }
+    document.getElementById('adminEntryForm').addEventListener('submit', function(e){ e.preventDefault(); let apps=JSON.parse(localStorage.getItem('rto_pro_apps'))||[]; apps.push({id:Date.now(),dealer:document.getElementById('entryDealer').value,name:document.getElementById('entryName').value,vehicle:document.getElementById('entryVehicle').value,chassis:document.getElementById('entryChassis').value,status:"New",vehicleNo:null,vahanAppNo:null, entryDate: new Date().toLocaleDateString('en-IN')}); localStorage.setItem('rto_pro_apps', JSON.stringify(apps)); bootstrap.Modal.getInstance(document.getElementById('newEntryModal')).hide(); this.reset(); loadDashboard(); });
+    
+    function restoreDemoData(){ if(confirm("Restore Demo?")){localStorage.setItem('rto_pro_apps',JSON.stringify([{id:1,dealer:"City Honda",name:"Amit Kumar",vehicle:"ER",chassis:"12345",vehicleNo:null,vahanAppNo:"RJ14A001",entryDate:"12/02/2026"}])); loadDashboard();} }
+</script>
+
+</body>
+</html>
